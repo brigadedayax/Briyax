@@ -5,6 +5,7 @@ import { decode } from 'base64-arraybuffer';
 import { supabase } from '../lib/supabase';
 import { C, Layar, Tombol, Kembali, rupiah, waktu, u } from './ui';
 
+const WA_ADMIN = '6281387951923';
 const STATUS = { baru: 'BARU', diproses: 'DIPROSES', selesai: 'SELESAI', batal: 'BATAL' };
 
 function Tambah({ uid, kindAwal, onBatal, onSelesai }) {
@@ -144,7 +145,10 @@ export default function Toko({ uid, isAdmin, onBack }) {
       const { error } = await supabase.rpc('beli_sekarang', { pid: p.id });
       setBusy(null);
       if (error) Alert.alert('Gagal', 'Pesanan belum terkirim. Periksa koneksi lalu coba lagi.');
-      else Alert.alert('Pesanan terkirim', 'Admin sudah menerima pesananmu dan akan menghubungimu lewat WhatsApp.');
+      else Alert.alert('Pesanan terkirim', 'Admin sudah menerima pesananmu dan akan menghubungimu lewat WhatsApp. Kamu juga bisa langsung chat admin sekarang.', [
+        { text: 'Nanti saja', style: 'cancel' },
+        { text: 'Chat admin', onPress: () => Linking.openURL(`https://wa.me/${WA_ADMIN}?text=${encodeURIComponent(`Halo admin BRIYAX, saya baru memesan "${p.name}" (${rupiah(p.price_idr)}) di Official Store.`)}`).catch(() => Alert.alert('WhatsApp tidak bisa dibuka')) },
+      ]);
     } },
   ]);
   const hapus = (p) => Alert.alert('Hapus produk ini?', p.name, [{ text: 'Batal', style: 'cancel' }, { text: 'Hapus', style: 'destructive', onPress: async () => {
