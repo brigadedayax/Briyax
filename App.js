@@ -1,8 +1,9 @@
 import { useEffect, useState, useCallback } from 'react';
-import { View, Text, TextInput, Image, ImageBackground, Pressable, ScrollView, ActivityIndicator, StyleSheet, StatusBar, Platform } from 'react-native';
+import { BackHandler, View, Text, TextInput, Image, ImageBackground, Pressable, ScrollView, ActivityIndicator, StyleSheet, StatusBar, Platform } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { decode } from 'base64-arraybuffer';
+import Feed from './components/Feed';
 import { supabase, normalisasiNomor, nomorValid, emailDariNomor } from './lib/supabase';
 
 const C = { ink: '#1d1510', red: '#c4271c', gold: '#f4b934', card: 'rgba(243,215,164,0.94)', field: '#fbf1da' };
@@ -198,6 +199,10 @@ function Isi() {
     const { data } = supabase.auth.onAuthStateChange((_e, ss) => setSesi(ss));
     return () => data.subscription.unsubscribe();
   }, []);
+  useEffect(() => {
+    const h = BackHandler.addEventListener('hardwareBackPress', () => { if (sesi && layar !== 'menu') { setLayar('menu'); return true; } return false; });
+    return () => h.remove();
+  }, [sesi, layar]);
   const muat = useCallback(async () => {
     const uid = sesi?.user?.id; if (!uid) return setProfil(null);
     const { data } = await supabase.from('profiles').select('full_name, photo_url').eq('id', uid).maybeSingle();
@@ -208,9 +213,12 @@ function Isi() {
   if (sesi === undefined) return <ImageBackground source={BG} style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}><Panel><Image source={LOGO} style={s.logo} /><ActivityIndicator color={C.red} /></Panel></ImageBackground>;
   if (!sesi) return layar === 'daftar' ? <Daftar ke={setLayar} /> : <Login ke={setLayar} />;
   const wa = sesi.user.user_metadata?.phone || '';
+  const uid = sesi.user.id;
+  if (layar === 'beranda') return <Feed kind="status" judul="Beranda" uid={uid} onBack={() => setLayar('menu')} />;
+  if (layar === 'foto') return <Feed kind="foto" judul="Photo Kenangan" uid={uid} onBack={() => setLayar('menu')} />;
   if (layar === 'profil') return <Profil profil={profil} wa={wa} ke={setLayar} muat={muat} />;
   if (layar === 'sub') return <Sub idx={sub} ke={setLayar} />;
-  return <Menu profil={profil} ke={setLayar} pilih={(i) => { setSub(i); setLayar('sub'); }} />;
+  return <Menu profil={profil} ke={setLayar} pilih={(i) => { if (i === 0) return setLayar('beranda'); if (i === 3) return setLayar('foto'); setSub(i); setLayar('sub'); }} />;
 }
 
 export default function App() {
