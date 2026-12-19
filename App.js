@@ -8,6 +8,7 @@ import Chat from './components/Chat';
 import Event from './components/Event';
 import Toko from './components/Toko';
 import Tembang from './components/Tembang';
+import Nongkrong, { bukaRuang } from './components/Nongkrong';
 import { supabase, normalisasiNomor, nomorValid, emailDariNomor } from './lib/supabase';
 
 const C = { ink: '#1d1510', red: '#c4271c', gold: '#f4b934', card: 'rgba(243,215,164,0.94)', field: '#fbf1da' };
@@ -204,7 +205,7 @@ function Isi() {
     return () => data.subscription.unsubscribe();
   }, []);
   useEffect(() => {
-    const h = BackHandler.addEventListener('hardwareBackPress', () => { if (sesi && layar !== 'menu' && !['chat', 'event', 'toko', 'tembang'].includes(layar)) { setLayar('menu'); return true; } return false; });
+    const h = BackHandler.addEventListener('hardwareBackPress', () => { if (sesi && layar !== 'menu' && !['chat', 'event', 'toko', 'tembang', 'nongkrong'].includes(layar)) { setLayar('menu'); return true; } return false; });
     return () => h.remove();
   }, [sesi, layar]);
   useEffect(() => {
@@ -212,6 +213,15 @@ function Isi() {
     const ch = supabase.channel('admin-pesanan-baru').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'orders' }, () => Alert.alert('Pesanan baru', 'Ada yang membeli di Official Store. Buka Official Store lalu tekan Pesanan.')).subscribe();
     return () => { supabase.removeChannel(ch); };
   }, [profil?.is_admin]);
+  useEffect(() => {
+    const me = sesi?.user?.id; if (!me) return;
+    const ch = supabase.channel('ajakan-nongkrong').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'calls' }, async (p) => {
+      const c = p.new; if (!c || c.created_by === me || new Date(c.expires_at) < new Date()) return;
+      const { data } = await supabase.from('profiles').select('full_name').eq('id', c.created_by).maybeSingle();
+      Alert.alert('Ajakan nongkrong', `${data?.full_name || 'Seorang anggota'} mengajak nongkrong online.`, [{ text: 'Nanti saja', style: 'cancel' }, { text: 'Gabung', onPress: () => bukaRuang(c.room_url) }]);
+    }).subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, [sesi?.user?.id]);
   const muat = useCallback(async () => {
     const uid = sesi?.user?.id; if (!uid) return setProfil(null);
     const { data } = await supabase.from('profiles').select('full_name, photo_url, is_admin').eq('id', uid).maybeSingle();
@@ -224,6 +234,7 @@ function Isi() {
   const wa = sesi.user.user_metadata?.phone || '';
   const uid = sesi.user.id;
   const admin = !!profil?.is_admin;
+  if (layar === 'nongkrong') return <Nongkrong uid={uid} onBack={() => setLayar('menu')} />;
   if (layar === 'tembang') return <Tembang isAdmin={admin} onBack={() => setLayar('menu')} />;
   if (layar === 'event') return <Event uid={uid} isAdmin={admin} onBack={() => setLayar('menu')} />;
   if (layar === 'toko') return <Toko uid={uid} isAdmin={admin} onBack={() => setLayar('menu')} />;
@@ -232,7 +243,7 @@ function Isi() {
   if (layar === 'foto') return <Feed kind="foto" judul="Photo Kenangan" uid={uid} onBack={() => setLayar('menu')} />;
   if (layar === 'profil') return <Profil profil={profil} wa={wa} ke={setLayar} muat={muat} />;
   if (layar === 'sub') return <Sub idx={sub} ke={setLayar} />;
-  return <Menu profil={profil} ke={setLayar} pilih={(i) => { if (i === 0) return setLayar('beranda'); if (i === 1) return setLayar('chat'); if (i === 4) return setLayar('tembang'); if (i === 5) return setLayar('event'); if (i === 6) return setLayar('toko'); if (i === 3) return setLayar('foto'); setSub(i); setLayar('sub'); }} />;
+  return <Menu profil={profil} ke={setLayar} pilih={(i) => { if (i === 0) return setLayar('beranda'); if (i === 1) return setLayar('chat'); if (i === 2) return setLayar('nongkrong'); if (i === 4) return setLayar('tembang'); if (i === 5) return setLayar('event'); if (i === 6) return setLayar('toko'); if (i === 3) return setLayar('foto'); setSub(i); setLayar('sub'); }} />;
 }
 
 export default function App() {
