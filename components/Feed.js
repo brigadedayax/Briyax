@@ -37,7 +37,7 @@ function Komentar({ post, uid, onClose, onUbah }) {
   const [daftar, setDaftar] = useState([]); const [loading, setLoading] = useState(true);
   const [teks, setTeks] = useState(''); const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
   const muat = useCallback(async () => {
-    const { data, error } = await supabase.from('post_comments').select('id, body, created_at, author_id, profiles(full_name, photo_url)').eq('post_id', post.id).order('created_at', { ascending: true });
+    const { data, error } = await supabase.from('post_comments').select('id, body, created_at, author_id, profiles!post_comments_author_id_fkey(full_name, photo_url)').eq('post_id', post.id).order('created_at', { ascending: true });
     if (error) setErr('Gagal memuat komentar.'); else { setErr(''); setDaftar(data); }
     setLoading(false);
   }, [post.id]);
@@ -92,7 +92,7 @@ export default function Feed({ kind, judul, uid, onBack }) {
 
   const muat = useCallback(async () => {
     const { data, error } = await supabase.from('posts')
-      .select('id, body, image_url, created_at, author_id, profiles(full_name, photo_url), post_likes(user_id), post_comments(count)')
+      .select('id, body, image_url, created_at, author_id, profiles!posts_author_id_fkey(full_name, photo_url), post_likes(user_id), post_comments(count)')
       .eq('kind', kind).order('created_at', { ascending: false }).limit(40);
     if (error) setErr('Gagal memuat. Tarik layar ke bawah untuk mencoba lagi.'); else { setErr(''); setPosts(data); }
     setLoading(false); setRefresh(false);
