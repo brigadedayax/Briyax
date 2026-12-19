@@ -7,6 +7,7 @@ import Feed from './components/Feed';
 import Chat from './components/Chat';
 import Event from './components/Event';
 import Toko from './components/Toko';
+import Tembang from './components/Tembang';
 import { supabase, normalisasiNomor, nomorValid, emailDariNomor } from './lib/supabase';
 
 const C = { ink: '#1d1510', red: '#c4271c', gold: '#f4b934', card: 'rgba(243,215,164,0.94)', field: '#fbf1da' };
@@ -203,7 +204,7 @@ function Isi() {
     return () => data.subscription.unsubscribe();
   }, []);
   useEffect(() => {
-    const h = BackHandler.addEventListener('hardwareBackPress', () => { if (sesi && layar !== 'menu' && !['chat', 'event', 'toko'].includes(layar)) { setLayar('menu'); return true; } return false; });
+    const h = BackHandler.addEventListener('hardwareBackPress', () => { if (sesi && layar !== 'menu' && !['chat', 'event', 'toko', 'tembang'].includes(layar)) { setLayar('menu'); return true; } return false; });
     return () => h.remove();
   }, [sesi, layar]);
   useEffect(() => {
@@ -223,6 +224,7 @@ function Isi() {
   const wa = sesi.user.user_metadata?.phone || '';
   const uid = sesi.user.id;
   const admin = !!profil?.is_admin;
+  if (layar === 'tembang') return <Tembang isAdmin={admin} onBack={() => setLayar('menu')} />;
   if (layar === 'event') return <Event uid={uid} isAdmin={admin} onBack={() => setLayar('menu')} />;
   if (layar === 'toko') return <Toko uid={uid} isAdmin={admin} onBack={() => setLayar('menu')} />;
   if (layar === 'chat') return <Chat uid={uid} onBack={() => setLayar('menu')} />;
@@ -230,7 +232,7 @@ function Isi() {
   if (layar === 'foto') return <Feed kind="foto" judul="Photo Kenangan" uid={uid} onBack={() => setLayar('menu')} />;
   if (layar === 'profil') return <Profil profil={profil} wa={wa} ke={setLayar} muat={muat} />;
   if (layar === 'sub') return <Sub idx={sub} ke={setLayar} />;
-  return <Menu profil={profil} ke={setLayar} pilih={(i) => { if (i === 0) return setLayar('beranda'); if (i === 1) return setLayar('chat'); if (i === 5) return setLayar('event'); if (i === 6) return setLayar('toko'); if (i === 3) return setLayar('foto'); setSub(i); setLayar('sub'); }} />;
+  return <Menu profil={profil} ke={setLayar} pilih={(i) => { if (i === 0) return setLayar('beranda'); if (i === 1) return setLayar('chat'); if (i === 4) return setLayar('tembang'); if (i === 5) return setLayar('event'); if (i === 6) return setLayar('toko'); if (i === 3) return setLayar('foto'); setSub(i); setLayar('sub'); }} />;
 }
 
 export default function App() {
