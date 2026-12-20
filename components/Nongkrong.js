@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase';
 import { C, Layar, Tombol, Kembali, waktu, u } from './ui';
 
 export async function bukaRuang(url) {
-  try { await Linking.openURL(url); } catch (e) { Alert.alert('Tidak bisa membuka video call', 'Pastikan ada browser (misalnya Chrome) di HP kamu.'); }
+  try { await Linking.openURL(url); } catch (e) { Alert.alert('Tidak bisa membuka video call', 'Pasang aplikasi Jitsi Meet (gratis) dari Play Store, lalu coba lagi.'); }
 }
 
 function Avatar({ url, grup, size = 42 }) {
@@ -16,13 +16,9 @@ function Avatar({ url, grup, size = 42 }) {
 }
 
 async function mulai(conversation_id) {
-  const { data, error } = await supabase.functions.invoke('buat-ruang', { body: { conversation_id } });
-  if (error || !data?.room_url) {
-    let pesan = 'Panggilan belum bisa dibuat. Coba lagi sebentar lagi.';
-    try { const j = await error?.context?.json?.(); if (j?.error === 'layanan video belum diaktifkan') pesan = 'Layanan video call belum diaktifkan oleh admin.'; } catch (e) { /* abaikan */ }
-    return { gagal: pesan };
-  }
-  return { url: data.room_url };
+  const { data, error } = await supabase.rpc('buat_panggilan', { cid: conversation_id });
+  if (error || !data) return { gagal: 'Panggilan belum bisa dibuat. Periksa koneksi lalu coba lagi.' };
+  return { url: data };
 }
 
 function Pilih({ uid, onSelesai, onKembali }) {
@@ -122,7 +118,7 @@ export default function Nongkrong({ uid, onBack }) {
         <Text style={[u.judul, { fontSize: 24 }]}>Nongkrong Online</Text>
         <Tombol label="📹 Ajak teman / grup" onPress={() => setPilih(true)} />
         <Tombol label="Buka nongkrong untuk semua" onPress={terbuka} busy={busy} style={{ backgroundColor: C.gold }} textStyle={{ color: C.ink }} />
-        <Text style={[u.kecil, { backgroundColor: C.card, padding: 8, borderRadius: 8, overflow: 'hidden' }]}>Video call terbuka di browser HP kamu. Izinkan kamera dan mikrofon saat diminta. Panggilan otomatis berakhir setelah 3 jam.</Text>
+        <Text style={[u.kecil, { backgroundColor: C.card, padding: 8, borderRadius: 8, overflow: 'hidden' }]}>Video call memakai Jitsi Meet (gratis). Pasang aplikasi Jitsi Meet dari Play Store dulu, lalu izinkan kamera dan mikrofon. Orang pertama yang masuk mungkin diminta login Google, GitHub, atau Facebook; setelah itu yang lain masuk tanpa login. Panggilan hilang dari daftar setelah 3 jam.</Text>
         {!!err && <Text style={[u.err, u.kotak]}>{err}</Text>}
       </View>
       {daftar === null && !err ? <ActivityIndicator color={C.red} style={{ marginTop: 30 }} /> : (
