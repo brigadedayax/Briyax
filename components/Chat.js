@@ -1,7 +1,10 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { View, Text, Image, FlatList, TextInput, Pressable, ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ImageBackground, BackHandler, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as ImagePicker from 'expo-image-picker';
+import { decode } from 'base64-arraybuffer';
 import { supabase } from '../lib/supabase';
+import { kecilkan } from '../lib/gambar';
 
 const C = { ink: '#1d1510', red: '#c4271c', gold: '#f4b934', card: 'rgba(243,215,164,0.95)', field: '#fbf1da' };
 const FONT = Platform.select({ android: 'monospace', default: 'Courier' });
@@ -143,7 +146,7 @@ function Pilih({ uid, onBuka, onKembali }) {
 }
 
 /* ---------- Ruang chat ---------- */
-function Ruang({ uid, ruang, onKembali }) {
+function Ruang({ uid, ruang, onKembali, onInfo }) {
   const { cid, judul, grup, foto } = ruang;
   const [pesan, setPesan] = useState(null); const [teks, setTeks] = useState(''); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
   const ins = useSafeAreaInsets(); const tandai = useRef(null);
@@ -152,7 +155,7 @@ function Ruang({ uid, ruang, onKembali }) {
     tandai.current = setTimeout(() => { supabase.from('conversation_members').update({ last_read_at: new Date().toISOString() }).eq('conversation_id', cid).eq('user_id', uid).then(() => {}); }, 300);
   }, [cid, uid]);
   const muat = useCallback(async () => {
-    const { data, error } = await supabase.from('messages').select('id, body, created_at, sender_id, profiles!messages_sender_id_fkey(full_name)').eq('conversation_id', cid).order('created_at', { ascending: false }).limit(100);
+    const { data, error } = await supabase.from('messages').select('id, body, image_url, created_at, sender_id, profiles!messages_sender_id_fkey(full_name)').eq('conversation_id', cid).order('created_at', { ascending: false }).limit(100);
     if (error) setErr('Gagal memuat pesan.'); else { setErr(''); setPesan(data); tandaiBaca(); }
   }, [cid, tandaiBaca]);
   useEffect(() => {
@@ -160,6 +163,23 @@ function Ruang({ uid, ruang, onKembali }) {
     const ch = supabase.channel('room-' + cid).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `conversation_id=eq.${cid}` }, () => muat()).subscribe();
     return () => { supabase.removeChannel(ch); clearTimeout(tandai.current); };
   }, [cid, muat]);
+  const kirimFoto = async () => {
+    if (busy) return;
+    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
+    if (r.canceled || !r.assets?.[0]?.uri) return;
+    setBusy(true); setErr('');
+    try {
+      const f = await kecilkan(r.assets[0].uri, 1080, 0.7);
+      const path = `${uid}/chat-${Date.now()}.jpg`;
+      const up = await supabase.storage.from('post-images').upload(path, decode(f.base64), { contentType: 'image/jpeg' });
+      if (up.error) throw up.error;
+      const image_url = supabase.storage.from('post-images').getPublicUrl(path).data.publicUrl;
+      const { error } = await supabase.from('messages').insert({ conversation_id: cid, image_url });
+      if (error) throw error;
+      muat();
+    } catch (e) { setErr('Foto gagal terkirim. Coba lagi.'); }
+    setBusy(false);
+  };
   const kirim = async () => {
     const body = teks.trim(); if (!body || busy) return;
     setBusy(true); setErr('');
@@ -174,7 +194,10 @@ function Ruang({ uid, ruang, onKembali }) {
         <View style={[s.kartu, { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 12, paddingVertical: 8 }]}>
           <Pressable onPress={onKembali} style={s.back} accessibilityLabel="Kembali"><Text style={s.backT}>‹</Text></Pressable>
           <Avatar url={grup ? null : foto} grup={grup} size={38} />
-          <Text style={[s.nama, { flex: 1, fontSize: 17 }]} numberOfLines={1}>{judul}</Text>
+          <Pressable onPress={grup ? onInfo : undefined} style={{ flex: 1 }} accessibilityLabel={grup ? 'Info grup' : judul}>
+            <Text style={[s.nama, { fontSize: 17 }]} numberOfLines={1}>{judul}</Text>
+            {grup && <Text style={s.waktu}>Ketuk untuk info grup</Text>}
+          </Pressable>
         </View>
         {pesan === null && !err ? <ActivityIndicator color={C.red} style={{ marginTop: 30 }} /> : (
           <FlatList data={pesan || []} inverted keyExtractor={(m) => m.id} contentContainerStyle={{ padding: 12, gap: 8 }} keyboardShouldPersistTaps="handled"
@@ -185,7 +208,8 @@ function Ruang({ uid, ruang, onKembali }) {
                 <View style={{ alignItems: saya ? 'flex-end' : 'flex-start' }}>
                   <View style={[s.gelembung, saya ? { backgroundColor: C.gold } : { backgroundColor: C.card }]}>
                     {grup && !saya && <Text style={[s.nama, { fontSize: 13, color: C.red }]}>{m.profiles?.full_name || 'Anggota'}</Text>}
-                    <Text style={s.isi}>{m.body}</Text>
+                    {!!m.image_url && <Image source={{ uri: m.image_url }} style={{ width: 220, height: 220, borderRadius: 8, marginBottom: m.body ? 6 : 0, backgroundColor: C.field }} resizeMode="cover" />}
+                    {!!m.body && <Text style={s.isi}>{m.body}</Text>}
                     <Text style={[s.waktu, { alignSelf: 'flex-end', marginTop: 2 }]}>{waktu(m.created_at)}</Text>
                   </View>
                 </View>
@@ -194,6 +218,7 @@ function Ruang({ uid, ruang, onKembali }) {
         )}
         {!!err && <Text style={[s.err, s.kotak, { marginHorizontal: 12 }]}>{err}</Text>}
         <View style={[s.komposer, { paddingBottom: ins.bottom + 10 }]}>
+          <Pressable onPress={kirimFoto} disabled={busy} accessibilityLabel="Kirim foto" style={[s.tombol, { backgroundColor: C.gold, paddingHorizontal: 12 }]}><Text style={{ fontSize: 20 }}>📷</Text></Pressable>
           <TextInput value={teks} onChangeText={setTeks} placeholder="Tulis pesan..." placeholderTextColor="#8a7658" style={[s.input, { flex: 1, maxHeight: 120 }]} maxLength={2000} multiline />
           <Tombol label="Kirim" onPress={kirim} busy={busy} />
         </View>
@@ -202,17 +227,107 @@ function Ruang({ uid, ruang, onKembali }) {
   );
 }
 
+/* ---------- Info grup ---------- */
+function Grup({ uid, ruang, onKembali, onKeluar }) {
+  const { cid, judul } = ruang;
+  const [anggota, setAnggota] = useState(null); const [pembuat, setPembuat] = useState(null); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
+  const [tambah, setTambah] = useState(false); const [kandidat, setKandidat] = useState(null); const [dipilih, setDipilih] = useState({}); const [cari, setCari] = useState('');
+  const muat = useCallback(async () => {
+    const [a, c] = await Promise.all([
+      supabase.from('conversation_members').select('user_id, profiles!conversation_members_user_id_fkey(full_name, photo_url)').eq('conversation_id', cid),
+      supabase.from('conversations').select('created_by').eq('id', cid).maybeSingle(),
+    ]);
+    if (a.error) return setErr('Gagal memuat anggota.');
+    setErr(''); setAnggota(a.data); setPembuat(c.data?.created_by || null);
+  }, [cid]);
+  useEffect(() => { muat(); }, [muat]);
+  const bukaTambah = async () => {
+    setTambah(true);
+    const { data, error } = await supabase.from('profiles').select('id, full_name, photo_url').eq('status', 'approved').order('full_name').limit(300);
+    if (error) setErr('Gagal memuat daftar anggota.'); else setKandidat(data);
+  };
+  const simpan = async () => {
+    const ids = Object.keys(dipilih);
+    if (!ids.length) return setErr('Pilih minimal 1 anggota.');
+    setBusy(true); setErr('');
+    const { error } = await supabase.rpc('tambah_anggota_grup', { cid, anggota: ids });
+    setBusy(false);
+    if (error) return setErr(error.message?.includes('maksimal') ? 'Grup sudah penuh (maksimal 50 anggota).' : 'Gagal menambah anggota.');
+    setTambah(false); setDipilih({}); setCari(''); muat();
+  };
+  const keluar = () => Alert.alert('Keluar dari grup?', judul, [{ text: 'Batal', style: 'cancel' }, { text: 'Keluar', style: 'destructive', onPress: async () => {
+    const { error } = await supabase.from('conversation_members').delete().eq('conversation_id', cid).eq('user_id', uid);
+    if (error) setErr('Gagal keluar dari grup.'); else onKeluar();
+  } }]);
+  const sudah = new Set((anggota || []).map((a) => a.user_id));
+  const q = cari.trim().toLowerCase();
+  const calon = (kandidat || []).filter((k) => !sudah.has(k.id) && (!q || k.full_name.toLowerCase().includes(q)));
+  const jumlah = Object.keys(dipilih).length;
+  if (tambah) {
+    return (
+      <Layar>
+        <View style={{ paddingHorizontal: 16, gap: 10, marginBottom: 8 }}>
+          <Pressable onPress={() => { setTambah(false); setErr(''); }} style={s.back}><Text style={s.backT}>‹ Batal</Text></Pressable>
+          <Text style={[s.judul, { fontSize: 22 }]}>Tambah anggota</Text>
+          <TextInput value={cari} onChangeText={setCari} placeholder="Cari nama..." placeholderTextColor="#8a7658" style={s.input} />
+          {!!err && <Text style={[s.err, s.kotak]}>{err}</Text>}
+        </View>
+        {kandidat === null && !err ? <ActivityIndicator color={C.red} style={{ marginTop: 30 }} /> : (
+          <FlatList data={calon} keyExtractor={(a) => a.id} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 20, gap: 8 }}
+            ListEmptyComponent={<Text style={[s.kosong, s.kotak]}>Tidak ada anggota lain yang bisa ditambahkan.</Text>}
+            renderItem={({ item: a }) => {
+              const on = !!dipilih[a.id];
+              return (
+                <Pressable onPress={() => setDipilih((d) => { const n = { ...d }; if (on) delete n[a.id]; else n[a.id] = true; return n; })} style={[s.kartu, { flexDirection: 'row', alignItems: 'center', gap: 12 }, on && { backgroundColor: C.gold }]}>
+                  <Avatar url={a.photo_url} size={40} />
+                  <Text style={[s.nama, { flex: 1 }]} numberOfLines={1}>{a.full_name}</Text>
+                  <Text style={{ fontSize: 22 }}>{on ? '☑' : '☐'}</Text>
+                </Pressable>
+              );
+            }} />
+        )}
+        <View style={{ paddingHorizontal: 16, paddingTop: 8 }}><Tombol label={`Tambahkan (${jumlah} dipilih)`} onPress={simpan} busy={busy} /></View>
+      </Layar>
+    );
+  }
+  return (
+    <Layar>
+      <View style={{ paddingHorizontal: 16, gap: 10, marginBottom: 8 }}>
+        <Pressable onPress={onKembali} style={s.back}><Text style={s.backT}>‹ Kembali ke chat</Text></Pressable>
+        <Text style={[s.judul, { fontSize: 22 }]} numberOfLines={2}>{judul}</Text>
+        <Text style={s.waktu}>{anggota ? `${anggota.length} anggota` : ''}</Text>
+        {pembuat === uid && <Tombol label="+ Tambah anggota" onPress={bukaTambah} />}
+        {!!err && <Text style={[s.err, s.kotak]}>{err}</Text>}
+      </View>
+      {anggota === null && !err ? <ActivityIndicator color={C.red} style={{ marginTop: 30 }} /> : (
+        <FlatList data={anggota || []} keyExtractor={(a) => a.user_id} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 20, gap: 8 }}
+          renderItem={({ item: a }) => (
+            <View style={[s.kartu, { flexDirection: 'row', alignItems: 'center', gap: 12 }]}>
+              <Avatar url={a.profiles?.photo_url} size={40} />
+              <Text style={[s.nama, { flex: 1 }]} numberOfLines={1}>{a.profiles?.full_name || 'Anggota'}{a.user_id === uid ? ' (kamu)' : ''}</Text>
+              {a.user_id === pembuat && <Text style={s.waktu}>Pembuat</Text>}
+            </View>
+          )} />
+      )}
+      <View style={{ paddingHorizontal: 16, paddingTop: 8 }}><Tombol label="Keluar dari grup" onPress={keluar} style={{ backgroundColor: C.field }} textStyle={{ color: '#8e0f08' }} /></View>
+    </Layar>
+  );
+}
+
 export default function Chat({ uid, onBack }) {
   const [view, setView] = useState({ nama: 'daftar' });
   useEffect(() => {
     const h = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (view.nama === 'daftar') onBack(); else setView({ nama: 'daftar' });
+      if (view.nama === 'daftar') onBack();
+      else if (view.nama === 'grup') setView({ nama: 'ruang', ruang: view.ruang });
+      else setView({ nama: 'daftar' });
       return true;
     });
     return () => h.remove();
   }, [view, onBack]);
   if (view.nama === 'pilih') return <Pilih uid={uid} onBuka={(r) => setView({ nama: 'ruang', ruang: r })} onKembali={() => setView({ nama: 'daftar' })} />;
-  if (view.nama === 'ruang') return <Ruang key={view.ruang.cid} uid={uid} ruang={view.ruang} onKembali={() => setView({ nama: 'daftar' })} />;
+  if (view.nama === 'grup') return <Grup uid={uid} ruang={view.ruang} onKembali={() => setView({ nama: 'ruang', ruang: view.ruang })} onKeluar={() => setView({ nama: 'daftar' })} />;
+  if (view.nama === 'ruang') return <Ruang key={view.ruang.cid} uid={uid} ruang={view.ruang} onKembali={() => setView({ nama: 'daftar' })} onInfo={() => setView({ nama: 'grup', ruang: view.ruang })} />;
   return <Daftar uid={uid} onBuka={(r) => setView({ nama: 'ruang', ruang: r })} onBaru={() => setView({ nama: 'pilih' })} onBack={onBack} />;
 }
 

@@ -9,7 +9,10 @@ import Chat from './components/Chat';
 import Event from './components/Event';
 import Toko from './components/Toko';
 import Tembang from './components/Tembang';
-import Nongkrong, { bukaRuang } from './components/Nongkrong';
+import Nongkrong, { bukaRuang, aturPembuka } from './components/Nongkrong';
+import Panggilan from './components/Panggilan';
+import * as Notifications from 'expo-notifications';
+import { daftarkanNotifikasi, lepasNotifikasi } from './lib/notif';
 import { supabase, normalisasiNomor, nomorValid, emailDariNomor } from './lib/supabase';
 
 const C = { ink: '#1d1510', red: '#c4271c', gold: '#f4b934', card: 'rgba(243,215,164,0.94)', field: '#fbf1da' };
@@ -178,6 +181,22 @@ function Sub({ idx, ke }) {
 
 function Profil({ profil, wa, ke, muat }) {
   const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
+  const [nama, setNama] = useState(profil?.full_name || ''); const [simpanBusy, setSimpanBusy] = useState(false); const [info, setInfo] = useState('');
+  useEffect(() => { if (profil?.full_name) setNama(profil.full_name); }, [profil?.full_name]);
+  const simpanNama = async () => {
+    const n = nama.trim().replace(/\s+/g, ' ');
+    if (n.length < 2) return setErr('Nama minimal 2 huruf.');
+    if (n.length > 40) return setErr('Nama maksimal 40 huruf.');
+    if (n === profil?.full_name) return setInfo('Nama belum berubah.');
+    setSimpanBusy(true); setErr(''); setInfo('');
+    try {
+      const { data } = await supabase.auth.getUser();
+      const { error } = await supabase.from('profiles').update({ full_name: n }).eq('id', data.user.id);
+      if (error) throw error;
+      await muat(); setInfo('Nama berhasil diganti.');
+    } catch (e) { setErr('Nama gagal diganti. Coba lagi.'); }
+    setSimpanBusy(false);
+  };
   const ganti = async () => {
     const f = await pilihFoto(); if (!f) return;
     setBusy(true); setErr('');
@@ -193,24 +212,34 @@ function Profil({ profil, wa, ke, muat }) {
       </Pressable>
       <Text style={[s.label, { alignSelf: 'center' }]}>Ketuk foto untuk menggantinya</Text>
       {!!err && <Text style={s.err}>{err}</Text>}
-      <View style={s.info}><Text style={s.small}>Nama</Text><Text style={s.bold}>{profil?.full_name}</Text></View>
+      <Field label="Nama pengguna" value={nama} onChangeText={(v) => { setNama(v); setInfo(''); }} maxLength={40} autoCapitalize="words" />
+      {!!info && <Text style={[s.label, { color: '#2e6b2e', fontWeight: '700' }]}>{info}</Text>}
+      <Btn alt label="Simpan nama" onPress={simpanNama} busy={simpanBusy} />
       <View style={s.info}><Text style={s.small}>Nomor WhatsApp</Text><Text style={s.bold}>{wa}</Text></View>
-      <Btn alt label="Keluar" onPress={() => supabase.auth.signOut()} />
+      <Btn alt label="Keluar" onPress={async () => { await lepasNotifikasi(); supabase.auth.signOut(); }} />
     </Panel></Layar>
   );
 }
 
 function Isi() {
-  const [sesi, setSesi] = useState(undefined); const [layar, setLayar] = useState('masuk'); const [profil, setProfil] = useState(null); const [sub, setSub] = useState(0);
+  const [sesi, setSesi] = useState(undefined); const [layar, setLayar] = useState('masuk'); const [profil, setProfil] = useState(null); const [sub, setSub] = useState(0); const [ruang, setRuang] = useState(null);
+  useEffect(() => { aturPembuka((url) => setRuang(url)); }, []);
+  useEffect(() => { if (sesi?.user?.id) daftarkanNotifikasi(); }, [sesi?.user?.id]);
+  const tanggapan = Notifications.useLastNotificationResponse();
+  useEffect(() => {
+    const tipe = tanggapan?.notification?.request?.content?.data?.tipe;
+    if (!sesi || !tipe) return;
+    setLayar(tipe === 'chat' ? 'chat' : tipe === 'panggilan' ? 'nongkrong' : tipe === 'pesanan' ? 'toko' : 'menu');
+  }, [tanggapan]);
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSesi(data.session));
     const { data } = supabase.auth.onAuthStateChange((_e, ss) => setSesi(ss));
     return () => data.subscription.unsubscribe();
   }, []);
   useEffect(() => {
-    const h = BackHandler.addEventListener('hardwareBackPress', () => { if (sesi && layar !== 'menu' && !['chat', 'event', 'toko', 'tembang', 'nongkrong'].includes(layar)) { setLayar('menu'); return true; } return false; });
+    const h = BackHandler.addEventListener('hardwareBackPress', () => { if (ruang) { setRuang(null); return true; } if (sesi && layar !== 'menu' && !['chat', 'event', 'toko', 'tembang', 'nongkrong'].includes(layar)) { setLayar('menu'); return true; } return false; });
     return () => h.remove();
-  }, [sesi, layar]);
+  }, [sesi, layar, ruang]);
   useEffect(() => {
     if (!profil?.is_admin) return;
     const ch = supabase.channel('admin-pesanan-baru').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'orders' }, () => Alert.alert('Pesanan baru', 'Ada yang membeli di Official Store. Buka Official Store lalu tekan Pesanan.')).subscribe();
@@ -237,6 +266,7 @@ function Isi() {
   if (!sesi) return layar === 'daftar' ? <Daftar ke={setLayar} /> : <Login ke={setLayar} />;
   const wa = sesi.user.user_metadata?.phone || '';
   const uid = sesi.user.id;
+  if (ruang) return <Panggilan url={ruang} nama={profil?.full_name} onTutup={() => setRuang(null)} />;
   const admin = !!profil?.is_admin;
   if (layar === 'nongkrong') return <Nongkrong uid={uid} onBack={() => setLayar('menu')} />;
   if (layar === 'tembang') return <Tembang isAdmin={admin} onBack={() => setLayar('menu')} />;

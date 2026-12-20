@@ -3,9 +3,9 @@ import { View, Text, Image, FlatList, TextInput, Pressable, ActivityIndicator, A
 import { supabase } from '../lib/supabase';
 import { C, Layar, Tombol, Kembali, waktu, u } from './ui';
 
-export async function bukaRuang(url) {
-  try { await Linking.openURL(url); } catch (e) { Alert.alert('Tidak bisa membuka video call', 'Pasang aplikasi Jitsi Meet (gratis) dari Play Store, lalu coba lagi.'); }
-}
+let pembuka = (url) => Linking.openURL(url).catch(() => Alert.alert('Tidak bisa membuka video call'));
+export function aturPembuka(fn) { pembuka = fn; }
+export function bukaRuang(url) { pembuka(url); }
 
 function Avatar({ url, grup, size = 42 }) {
   return (
@@ -118,7 +118,7 @@ export default function Nongkrong({ uid, onBack }) {
         <Text style={[u.judul, { fontSize: 24 }]}>Nongkrong Online</Text>
         <Tombol label="📹 Ajak teman / grup" onPress={() => setPilih(true)} />
         <Tombol label="Buka nongkrong untuk semua" onPress={terbuka} busy={busy} style={{ backgroundColor: C.gold }} textStyle={{ color: C.ink }} />
-        <Text style={[u.kecil, { backgroundColor: C.card, padding: 8, borderRadius: 8, overflow: 'hidden' }]}>Video call memakai Jitsi Meet (gratis). Pasang aplikasi Jitsi Meet dari Play Store dulu, lalu izinkan kamera dan mikrofon. Orang pertama yang masuk mungkin diminta login Google, GitHub, atau Facebook; setelah itu yang lain masuk tanpa login. Panggilan hilang dari daftar setelah 3 jam.</Text>
+        <Text style={[u.kecil, { backgroundColor: C.card, padding: 8, borderRadius: 8, overflow: 'hidden' }]}>Video call terbuka langsung di dalam aplikasi, gratis dan tanpa perlu memasang apa pun. Izinkan kamera dan mikrofon saat diminta. Panggilan hilang dari daftar setelah 3 jam.</Text>
         {!!err && <Text style={[u.err, u.kotak]}>{err}</Text>}
       </View>
       {daftar === null && !err ? <ActivityIndicator color={C.red} style={{ marginTop: 30 }} /> : (
