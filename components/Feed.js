@@ -142,10 +142,10 @@ export default function Feed({ kind, judul, uid, onBack }) {
         {foto && <Image source={{ uri: foto.uri }} style={{ width: '100%', aspectRatio: 1, borderRadius: 8, marginTop: 8, borderWidth: 2, borderColor: C.ink }} />}
         {!!pesan && <Text style={s.err}>{pesan}</Text>}
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
-          <Pressable onPress={async () => { const f = await pilihFoto(); if (f) setFoto(f); }} style={[s.tombol, { backgroundColor: C.gold }]}><Text style={[s.tombolT, { color: C.ink }]}>{foto ? 'Ganti foto' : '+ Foto'}</Text></Pressable>
-          {foto && <Pressable onPress={() => setFoto(null)} style={[s.tombol, { backgroundColor: C.field }]}><Text style={[s.tombolT, { color: C.ink }]}>Batal foto</Text></Pressable>}
-          <Pressable onPress={posting} disabled={kirim} style={[s.tombol, { flex: 1 }]} accessibilityRole="button">{kirim ? <ActivityIndicator color="#fff" /> : <Text style={s.tombolT}>Posting</Text>}</Pressable>
+          <Pressable onPress={async () => { const f = await pilihFoto(); if (f) setFoto(f); }} style={[s.tombol, { flex: 1, backgroundColor: C.gold }]}><Text style={[s.tombolT, { color: C.ink }]}>{foto ? 'Ganti foto' : '+ Foto'}</Text></Pressable>
+          {foto && <Pressable onPress={() => setFoto(null)} style={[s.tombol, { flex: 1, backgroundColor: C.field }]}><Text style={[s.tombolT, { color: C.ink }]}>Batal foto</Text></Pressable>}
         </View>
+        <Pressable onPress={posting} disabled={kirim} style={[s.tombol, { marginTop: 10 }]} accessibilityRole="button">{kirim ? <ActivityIndicator color="#fff" /> : <Text style={s.tombolT}>Posting</Text>}</Pressable>
       </View>
       {!!err && <Text style={[s.err, { backgroundColor: C.card, padding: 8, borderRadius: 8 }]}>{err}</Text>}
     </View>
