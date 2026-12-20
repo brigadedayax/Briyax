@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { decode } from 'base64-arraybuffer';
 import { supabase } from '../lib/supabase';
+import { kecilkan } from '../lib/gambar';
 
 const C = { ink: '#1d1510', red: '#c4271c', gold: '#f4b934', card: 'rgba(243,215,164,0.95)', field: '#fbf1da' };
 const FONT = Platform.select({ android: 'monospace', default: 'Courier' });
@@ -19,9 +20,9 @@ function waktu(t) {
 }
 
 async function pilihFoto() {
-  const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.6, base64: true });
-  if (r.canceled || !r.assets?.[0]?.base64) return null;
-  return { uri: r.assets[0].uri, base64: r.assets[0].base64 };
+  const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
+  if (r.canceled || !r.assets?.[0]?.uri) return null;
+  return await kecilkan(r.assets[0].uri, 1080, 0.7);
 }
 
 function Avatar({ url, size = 40 }) {

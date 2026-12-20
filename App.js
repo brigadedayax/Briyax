@@ -1,8 +1,9 @@
 import { useEffect, useState, useCallback } from 'react';
-import { Alert, BackHandler, View, Text, TextInput, Image, ImageBackground, Pressable, ScrollView, ActivityIndicator, StyleSheet, StatusBar, Platform } from 'react-native';
+import { useWindowDimensions, Alert, BackHandler, View, Text, TextInput, Image, ImageBackground, Pressable, ScrollView, ActivityIndicator, StyleSheet, StatusBar, Platform } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { decode } from 'base64-arraybuffer';
+import { kecilkan } from './lib/gambar';
 import Feed from './components/Feed';
 import Chat from './components/Chat';
 import Event from './components/Event';
@@ -37,9 +38,9 @@ function pesanError(e) {
 }
 
 async function pilihFoto() {
-  const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.5, base64: true });
-  if (r.canceled || !r.assets?.[0]?.base64) return null;
-  return { uri: r.assets[0].uri, base64: r.assets[0].base64 };
+  const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.8 });
+  if (r.canceled || !r.assets?.[0]?.uri) return null;
+  return await kecilkan(r.assets[0].uri, 480, 0.7);
 }
 
 async function unggahFoto(uid, base64) {
@@ -143,6 +144,8 @@ function Daftar({ ke }) {
 
 function Menu({ profil, ke, pilih }) {
   const ins = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const ukuran = Math.floor((width - 32 - 20) / 3);
   return (
     <ImageBackground source={MENU_BG} style={{ flex: 1 }} resizeMode="cover">
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: ins.top + 190, paddingBottom: ins.bottom + 24 }}>
@@ -152,8 +155,8 @@ function Menu({ profil, ke, pilih }) {
         </Pressable>
         <View style={s.grid}>
           {MENUS.map((m, i) => (
-            <Pressable key={m[0]} onPress={() => pilih(i)} accessibilityLabel={m[0]} style={[s.tile, i === 6 && { marginLeft: '33.3%' }]}>
-              <Image source={m[1]} style={{ width: '100%', aspectRatio: 1 }} />
+            <Pressable key={m[0]} onPress={() => pilih(i)} accessibilityLabel={m[0]} style={[s.tile, { width: ukuran, height: ukuran }, i === 6 && { marginLeft: ukuran + 10 }]}>
+              <Image source={m[1]} style={{ width: ukuran, height: ukuran }} resizeMode="contain" />
             </Pressable>
           ))}
         </View>
@@ -228,6 +231,7 @@ function Isi() {
     setProfil(data);
   }, [sesi]);
   useEffect(() => { muat(); setLayar(sesi ? 'menu' : 'masuk'); }, [sesi]);
+  useEffect(() => { if (layar === 'menu') muat(); }, [layar]);
 
   if (sesi === undefined) return <ImageBackground source={BG} style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}><Panel><Image source={LOGO} style={s.logo} /><ActivityIndicator color={C.red} /></Panel></ImageBackground>;
   if (!sesi) return layar === 'daftar' ? <Daftar ke={setLayar} /> : <Login ke={setLayar} />;
@@ -267,7 +271,7 @@ const s = StyleSheet.create({
   sapa: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.card, borderWidth: 2, borderColor: C.ink, borderRadius: 10, padding: 8, marginBottom: 12 },
   av: { width: 46, height: 46, borderRadius: 23, borderWidth: 3, borderColor: C.ink, backgroundColor: C.field, overflow: 'hidden', marginLeft: 10 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  tile: { width: '31.3%', borderRadius: 10, overflow: 'hidden', borderBottomWidth: 4, borderColor: 'rgba(0,0,0,.45)' },
+  tile: { borderRadius: 10, overflow: 'hidden', borderBottomWidth: 4, borderColor: 'rgba(0,0,0,.45)' },
   info: { width: '100%', backgroundColor: '#f3d7a4', borderWidth: 3, borderColor: C.ink, borderRadius: 10, padding: 12, marginTop: 10 },
   small: { fontFamily: FONT, fontSize: 12, color: C.ink, opacity: 0.75 },
   bold: { fontFamily: FONT, fontWeight: '700', fontSize: 16, color: C.ink },

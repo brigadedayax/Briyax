@@ -3,6 +3,7 @@ import { View, Text, Image, FlatList, TextInput, Pressable, ActivityIndicator, A
 import * as ImagePicker from 'expo-image-picker';
 import { decode } from 'base64-arraybuffer';
 import { supabase } from '../lib/supabase';
+import { kecilkan } from '../lib/gambar';
 import { C, Layar, Tombol, Kembali, rupiah, waktu, u } from './ui';
 
 const WA_ADMIN = '6281387951923';
@@ -12,8 +13,8 @@ function Tambah({ uid, kindAwal, onBatal, onSelesai }) {
   const [kind, setKind] = useState(kindAwal); const [nama, setNama] = useState(''); const [desk, setDesk] = useState(''); const [harga, setHarga] = useState('');
   const [foto, setFoto] = useState(null); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
   const pilih = async () => {
-    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.6, base64: true });
-    if (!r.canceled && r.assets?.[0]?.base64) setFoto({ uri: r.assets[0].uri, base64: r.assets[0].base64 });
+    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
+    if (!r.canceled && r.assets?.[0]?.uri) setFoto(await kecilkan(r.assets[0].uri, 1080, 0.7));
   };
   const simpan = async () => {
     const h = parseInt(harga.replace(/\D/g, ''), 10);
