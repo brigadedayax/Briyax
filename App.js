@@ -45,7 +45,7 @@ async function pilihFoto() {
 
 async function unggahFoto(uid, base64) {
   const path = `${uid}/avatar-${Date.now()}.jpg`;
-  const up = await supabase.storage.from('avatars').upload(path, decode(base64), { contentType: 'image/jpeg', upsert: true });
+  const up = await supabase.storage.from('avatars').upload(path, decode(base64), { contentType: 'image/jpeg' });
   if (up.error) throw up.error;
   const url = supabase.storage.from('avatars').getPublicUrl(path).data.publicUrl;
   const upd = await supabase.from('profiles').update({ photo_url: url }).eq('id', uid);
@@ -182,7 +182,7 @@ function Profil({ profil, wa, ke, muat }) {
     const f = await pilihFoto(); if (!f) return;
     setBusy(true); setErr('');
     try { const { data } = await supabase.auth.getUser(); await unggahFoto(data.user.id, f.base64); await muat(); }
-    catch (e) { setErr('Foto gagal diunggah. Coba lagi.'); }
+    catch (e) { setErr('Foto gagal diunggah. Coba lagi. (' + (e?.message || 'tidak diketahui') + ')'); }
     setBusy(false);
   };
   return (
