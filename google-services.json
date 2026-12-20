@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "570863058072",
+    "project_id": "briyax-9c0c0",
+    "storage_bucket": "briyax-9c0c0.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:570863058072:android:12ee9022d32aeddb7724ed",
+        "android_client_info": {
+          "package_name": "com.briyax.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDN_rAw4uEJsf_ylDYe7n9j08dSiDBRsNQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
